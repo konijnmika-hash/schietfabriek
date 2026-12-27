@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SCHIETFABRIEK — 3D Co-op Zombie Shooter</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- ================= MAIN MENU & ARMORY LAYER ================= -->
+  <div id="menuLayer" class="menu-layer">
+    <div class="menu-bg-overlay"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-badge">S4</div>
+        <div>
+          <div class="brand-title">SCHIETFABRIEK</div>
+          <div class="brand-sub">CO-OP ZOMBIE SURVIVAL</div>
+        </div>
+      </div>
+
+      <nav class="main-nav" id="mainNav">
+        <button class="nav-btn active" data-tab="play">SPELEN</button>
+        <button class="nav-btn" data-tab="selection">WAPENSELECTIE</button>
+        <button class="nav-btn" data-tab="shop">WAPENWINKEL</button>
+        <button class="nav-btn" data-tab="inventory">INVENTARIS</button>
+        <button class="nav-btn" data-tab="profile">PROFIEL</button>
+      </nav>
+
+      <div class="top-status">
+        <div class="pill player-pill" id="topPlayerPill">
+          <span class="lvl-badge" id="topLevel">LVL 1</span>
+          <span id="topUsername">Laden...</span>
+        </div>
+        <div class="pill money-pill" title="Opgeslagen geldsaldo">
+          <span class="money-icon">€</span>
+          <span id="topMoney">500</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Workspace -->
+    <main class="menu-main">
+      <!-- LEFT / PRIMARY PANEL -->
+      <section class="panel-left" id="tabContainer">
+        <!-- TAB 1: PLAY / CO-OP LOBBY -->
+        <div class="tab-panel active" id="tab-play">
+          <div id="playEntryView">
+            <div class="section-header">
+              <h2>INZET: VERLATEN INDUSTRIETERREIN</h2>
+              <span class="tag">SECTOR 4 • 1-4 CO-OP</span>
+            </div>
+            <p class="muted-desc">
+              Werk samen in een squad tegen steeds sterkere waves van besmette fabrieksarbeiders, sprinters en fabrieksbeulen. Verdien geld na iedere wave en ontgrendel krachtigere wapens.
+            </p>
+
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-lg" id="btnQuickSolo">
+                <span>DIRECT SPELEN (SOLO / CO-OP)</span>
+                <small>Start direct een openbare wedstrijd</small>
+              </button>
+              <button class="btn btn-accent btn-lg" id="btnCreateLobby">
+                <span>CO-OP LOBBY MAKEN</span>
+                <small>Nodig teamgenoten uit met een kamercode</small>
+              </button>
+            </div>
+
+            <div class="divider-row">
+              <h3>ACTIEVE CO-OP KAMERS</h3>
+              <div class="join-code-box">
+                <input type="text" id="joinCodeInput" maxlength="6" placeholder="Kamercode (bijv. A7K2)" />
+                <button class="btn btn-secondary" id="btnJoinByCode">DEELNEMEN</button>
+                <button class="btn btn-ghost" id="btnRefreshRooms" title="Ververs kamers">↻</button>
+              </div>
+            </div>
+
+            <div class="rooms-list" id="roomsList">
+              <div class="empty-state">Nog geen actieve co-op kamers. Maak er een aan of klik op Direct Spelen!</div>
+            </div>
+          </div>
+
+          <!-- Active Lobby View (shown once inside a room before starting) -->
+          <div id="playLobbyView" class="hidden">
+            <div class="section-header">
+              <div>
+                <h2 id="lobbyRoomName">Squad Lobby</h2>
+                <div class="muted-small">Map: Verlaten Industrieterrein — Sector 4</div>
+              </div>
+              <div class="room-code-badge">
+                <span>CODE:</span>
+                <strong id="lobbyRoomCode">----</strong>
+                <button class="btn btn-ghost btn-xs" id="btnCopyCode">Kopieer</button>
+              </div>
+            </div>
+
+            <div class="lobby-players" id="lobbyPlayersList"></div>
+
+            <div class="lobby-footer">
+              <button class="btn btn-ghost" id="btnLeaveLobby">VERLAAT LOBBY</button>
+              <button class="btn btn-primary btn-lg" id="btnStartMatch">START WEDSTRIJD</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: WEAPON SELECTION (choose starting weapon before match) -->
+        <div class="tab-panel" id="tab-selection">
+          <div class="section-header">
+            <h2>KIES JE STARTWAPEN</h2>
+            <span class="tag">3 STANDAARDWAPENS + VRIJGESPEELD</span>
+          </div>
+          <p class="muted-desc">
+            Selecteer het wapen waarmee je de wedstrijd start. Je draagt daarnaast altijd een secundair pistool mee (schakel met <kbd>1</kbd> / <kbd>2</kbd>).
+          </p>
+
+          <h3 class="sub-heading">Standaard Startwapens</h3>
+          <div class="weapon-grid" id="starterWeaponsGrid"></div>
+
+          <h3 class="sub-heading" id="unlockedSelectHeading">Vrijgespeelde Wapens</h3>
+          <div class="weapon-grid" id="unlockedWeaponsGrid"></div>
+        </div>
+
+        <!-- TAB 3: WEAPON SHOP + SUPPLY CRATES -->
+        <div class="tab-panel" id="tab-shop">
+          <div class="section-header">
+            <h2>WAPENWINKEL</h2>
+            <div class="subtabs">
+              <button class="subtab-btn active" data-shop-mode="weapons">WAPENS</button>
+              <button class="subtab-btn" data-shop-mode="crates">WAPENKISTEN (CRATES)</button>
+            </div>
+          </div>
+
+          <div id="shopWeaponsSection">
+            <div class="filter-bar" id="shopCategoryFilters"></div>
+            <div class="weapon-grid" id="shopWeaponsGrid"></div>
+          </div>
+
+          <div id="shopCratesSection" class="hidden">
+            <p class="muted-desc">
+              Open tactische wapenkisten voor een kans op Zeldzame, Epische en Legendarische wapens! Bezit je het gewonnen wapen al, dan ontvang je direct geld en bonus-XP terug.
+            </p>
+            <div class="crates-grid" id="cratesGrid"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: INVENTORY -->
+        <div class="tab-panel" id="tab-inventory">
+          <div class="section-header">
+            <h2>JOUW INVENTARIS</h2>
+            <span class="tag" id="inventoryCountTag">3 / 10 WAPENS</span>
+          </div>
+          <p class="muted-desc">
+            Bekijk je volledige wapencollectie, inspecteer de 3D-modellen en stel je primaire en secundaire uitrusting in.
+          </p>
+          <div class="weapon-grid" id="inventoryGrid"></div>
+        </div>
+
+        <!-- TAB 5: PROFILE -->
+        <div class="tab-panel" id="tab-profile">
+          <div class="section-header">
+            <h2>SPELERPROFIEL &amp; STATISTIEKEN</h2>
+            <span class="tag" id="profileIdTag">ID</span>
+          </div>
+
+          <div class="profile-card">
+            <div class="profile-rank-box">
+              <div class="big-level" id="profileLevel">1</div>
+              <div>
+                <div class="profile-name-row">
+                  <input type="text" id="usernameInput" maxlength="20" placeholder="Spelernaam" />
+                  <button class="btn btn-secondary" id="btnSaveUsername">OPSLAAN</button>
+                </div>
+                <div class="xp-bar-wrap">
+                  <div class="xp-bar-fill" id="profileXpFill" style="width: 0%"></div>
+                </div>
+                <div class="muted-small" id="profileXpLabel">0 / 160 XP naar volgend level</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-grid" id="profileStatsGrid"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: LIVE 3D WEAPON SHOWCASE -->
+      <aside class="panel-right" id="showcasePanel">
+        <div class="showcase-header">
+          <div>
+            <div class="showcase-rarity" id="scRarity">STANDAARD</div>
+            <h2 id="scName">M4A1 Fabriek</h2>
+            <div class="showcase-cat" id="scCategory">Assault Rifle</div>
+          </div>
+          <div class="showcase-price" id="scPrice">GRATIS</div>
+        </div>
+
+        <div class="showcase-stage">
+          <canvas id="weaponShowcaseCanvas"></canvas>
+          <div class="showcase-hint">Sleep met muis om 3D-model te draaien</div>
+        </div>
+
+        <p class="showcase-desc" id="scDesc"></p>
+
+        <div class="stat-bars" id="scStatBars"></div>
+
+        <div class="showcase-meta" id="scMeta"></div>
+
+        <div class="showcase-actions" id="scActions"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ================= CRATE ROULETTE MODAL ================= -->
+  <div id="crateModal" class="modal hidden">
+    <div class="modal-card crate-modal-card">
+      <h2 id="crateModalTitle">Wapenkist Openen...</h2>
+      <div class="roulette-viewport">
+        <div class="roulette-pointer"></div>
+        <div class="roulette-strip" id="rouletteStrip"></div>
+      </div>
+      <div id="crateResultBox" class="crate-result hidden"></div>
+      <div class="modal-footer">
+        <button class="btn btn-primary hidden" id="btnCloseCrateModal">SLUITEN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= IN-GAME 3D & HUD LAYER ================= -->
+  <div id="gameLayer" class="game-layer hidden">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Screen FX Overlays -->
+    <div id="hurtOverlay" class="hurt-overlay"></div>
+    <div id="sniperScope" class="sniper-scope hidden">
+      <div class="scope-h"></div>
+      <div class="scope-v"></div>
+      <div class="scope-circle"></div>
+    </div>
+
+    <!-- Crosshair & Hitmarker -->
+    <div id="crosshair" class="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+      <div id="hitmarker" class="hitmarker"></div>
+    </div>
+
+    <!-- Floating Damage Numbers Container -->
+    <div id="damagePopups" class="damage-popups"></div>
+
+    <!-- HUD Top-Left: Wave & Remaining Zombies -->
+    <div class="hud-top-left">
+      <div class="wave-box">
+        <div class="wave-label">WAVE</div>
+        <div class="wave-num" id="hudWave">1</div>
+      </div>
+      <div class="wave-sub">
+        <div>Zombies over: <strong id="hudZombiesLeft">0</strong></div>
+        <div id="hudIntermission" class="intermission-text hidden">Volgende wave in 7s</div>
+      </div>
+    </div>
+
+    <!-- HUD Top-Right: Team Status & Killfeed -->
+    <div class="hud-top-right">
+      <div class="team-panel">
+        <div class="team-title">SQUAD STATUS</div>
+        <div id="hudTeamList"></div>
+      </div>
+      <div class="killfeed" id="hudKillfeed"></div>
+    </div>
+
+    <!-- HUD Center Announcements -->
+    <div id="centerBanner" class="center-banner hidden">
+      <div class="banner-title" id="bannerTitle">WAVE 1</div>
+      <div class="banner-sub" id="bannerSub">Overleef de aanval!</div>
+    </div>
+
+    <!-- Downed State Banner -->
+    <div id="downedBanner" class="downed-banner hidden">
+      <h2>JE BENT UITGESCHAKELD!</h2>
+      <p>Wacht tot een teamgenoot je revived met <strong>[E]</strong> — Bloeduitlooptijd: <span id="downedTimer">25</span>s</p>
+    </div>
+
+    <!-- Context Prompt & Reload Bar -->
+    <div class="hud-bottom-center">
+      <div id="contextPrompt" class="context-prompt hidden"></div>
+      <div id="reloadWrap" class="reload-wrap hidden">
+        <span>HERLADEN...</span>
+        <div class="reload-track"><div class="reload-fill" id="reloadFill"></div></div>
+      </div>
+    </div>
+
+    <!-- HUD Bottom-Left: Health & Stamina -->
+    <div class="hud-bottom-left">
+      <div class="hp-row">
+        <span class="hp-label">HP</span>
+        <span class="hp-val" id="hudHpVal">100</span>
+      </div>
+      <div class="bar-track hp-track"><div class="bar-fill hp-fill" id="hudHpFill" style="width:100%"></div></div>
+      <div class="bar-track stam-track"><div class="bar-fill stam-fill" id="hudStamFill" style="width:100%"></div></div>
+      <div class="controls-mini">[WASD] Bewegen • [Shift] Sprint • [LMB/RMB] Schiet/Richt • [R] Herlaad • [1/2] Wapen • [E] Actie • [F] Zaklamp • [Tab] Score</div>
+    </div>
+
+    <!-- HUD Bottom-Right: Weapon, Ammo, Points & Money -->
+    <div class="hud-bottom-right">
+      <div class="hud-econ-row">
+        <div class="hud-points"><span id="hudPoints">0</span> <small>PT</small></div>
+        <div class="hud-money">€ <span id="hudMoney">500</span></div>
+      </div>
+      <div class="hud-weapon-name" id="hudWeaponName">M4A1 Fabriek</div>
+      <div class="hud-ammo-row">
+        <span class="ammo-mag" id="hudAmmoMag">30</span>
+        <span class="ammo-sep">/</span>
+        <span class="ammo-res" id="hudAmmoRes">210</span>
+      </div>
+      <div class="hud-slots">
+        <div class="slot-pill active" id="hudSlot0">[1] Primair</div>
+        <div class="slot-pill" id="hudSlot1">[2] Secundair</div>
+      </div>
+    </div>
+
+    <!-- Tab Scoreboard Overlay -->
+    <div id="scoreboardOverlay" class="scoreboard-overlay hidden">
+      <div class="scoreboard-card">
+        <h3>SQUAD SCOREBORD — VERLATEN INDUSTRIETERREIN</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Speler</th>
+              <th>Kills</th>
+              <th>Headshots</th>
+              <th>Punten</th>
+              <th>Geld</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="scoreboardBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Pause / Click-to-Lock Overlay -->
+    <div id="pauseOverlay" class="pause-overlay hidden">
+      <div class="pause-card">
+        <h2>GEPAUZEERD</h2>
+        <p class="muted-desc">Klik op Doorgaan om de muis opnieuw te vergrendelen en verder te vechten.</p>
+
+        <div class="setting-row">
+          <label for="sensSlider">Muisgevoeligheid</label>
+          <input type="range" id="sensSlider" min="0.0008" max="0.005" step="0.0001" value="0.0021" />
+        </div>
+        <div class="setting-row">
+          <label for="volSlider">Geluidsvolume</label>
+          <input type="range" id="volSlider" min="0" max="1" step="0.02" value="0.72" />
+        </div>
+
+        <div class="pause-actions">
+          <button class="btn btn-primary btn-lg" id="btnResumeGame">DOORGAAN</button>
+          <button class="btn btn-danger" id="btnQuitMatch">VERLAAT WEDSTRIJD</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match Over Summary Overlay -->
+    <div id="gameOverOverlay" class="gameover-overlay hidden">
+      <div class="gameover-card">
+        <div class="go-tag">SQUAD UITGESCHAKELD</div>
+        <h1>WEDSTRIJD VOORBIJ</h1>
+        <p class="muted-desc" id="goSubtitle">Je team overleefde tot Wave 1. Al je verdiende geld en XP zijn veilig opgeslagen!</p>
+
+        <table class="go-table">
+          <thead>
+            <tr>
+              <th>Speler</th>
+              <th>Kills</th>
+              <th>Headshots</th>
+              <th>Revives</th>
+              <th>Punten</th>
+              <th>Verdiend</th>
+            </tr>
+          </thead>
+          <tbody id="goTableBody"></tbody>
+        </table>
+
+        <div class="go-actions">
+          <button class="btn btn-secondary btn-lg" id="btnGoMenu">TERUG NAAR HOOFDMENU</button>
+          <button class="btn btn-primary btn-lg" id="btnGoShop">NAAR WAPENWINKEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
